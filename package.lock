@@ -1,0 +1,12 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "korotkoff"
+      url: "https://github.com/sithtoast/korotkoff.git"
+      version: "0.2.0"
+      ref: "refs/tags/v0.2.0"
+      commit: "f8dd39e5ea3b0f3f161a70b6ed5243a360b72438"
+      hash: "blake3:b1f0b7b94809b4f3184b90735b00ee11d933d27ad7f8a54c4b94e6bad8424e0e"
+    }
+  ]
+}

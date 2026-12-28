@@ -1,0 +1,151 @@
+/// Small pieces of DTS and TrueHD, which libavcodec wrote for these tests from `wave`.
+namespace korotkoff_lgpl.tests
+
+priv fn unhex(rows: [str]) -> Vec<u8> {
+    let d: Vec<u8> = []
+    for row in rows { let _ = d.push_hex_decoded(row) ?? 0 }
+    d
+}
+
+/// The packets, one after the other.
+priv fn cut_up(d: [u8], sizes: [u64]) -> Vec<Vec<u8>> {
+    let all: Vec<Vec<u8>> = []
+    let at: u64 = 0
+    for n in sizes { all.push(d[at..at + n].to_vec()); at += n }
+    all
+}
+
+/// A sum of triangles that sample `i` of the left or right side has, out of 32768.
+priv fn wave(i: u64, right: bool) -> i32 {
+    let x: i32 = i.to_i32()
+    if right { return bump(x, 31) * -120 + x * x % 3 }
+    bump(x, 50) * 90 + bump(x, 7) * 30 + x * x % 5
+}
+
+priv fn bump(i: i32, n: i32) -> i32 { let k: i32 = i % (2 * n); if k < n { k * 2 - n } else { 3 * n - k * 2 } }
+
+/// The same packets with one bit of one of them changed.
+priv fn hurt(d: [u8], at: u64) -> Vec<u8> { let x: Vec<u8> = d.to_vec(); x[at] = x[at] ^ 16; x }
+
+
+priv const DTS_SIZES: [u64; 4] = [428, 428, 428, 428]
+
+priv const DTS: [str; 29] = [
+        "7ffe8001fc3c1ab0b52001380003ef7fe006c906001249e49f80000000200000000000000001f99999999999bba94bc0000019fadb9b999b9ba94940",
+        "000000000000000000000c55a7ce992e4c88d1a2c58b1a2c5891a2c58b162c58b122448912245bb726d2932a3c7891624487121c389121c487121c38",
+        "70e1c3870e1c392493effff4bff7723ffd07fedcdffa44ffdb3bff489ffb677fe913ff6e6ffd2202df009b05be00e812804808030080602018080602",
+        "01808060201d547352483ee9049d1554b0127b7ffb1049d7ff6e3ffa46ffedc41269ffb71049a017807f40940240680e0100c04030100c04030100c0",
+        "40301567eff8ce52f54792890200147b0dddc6278761183671e4f89b4723c8d376f9387ed33c3aad359e9bf6fa3c2f7a4e4c974d3525327ffd3dbe2f",
+        "462daff4f7611c2bc1c7a061a07f80f80b0380b0380b0380b0380b0380b038063c5e5c4cac9e7f36ffbc22d51dd1427da73bf37c8cac367fdfaf1d19",
+        "654a7b39d926963d1c00f4d4301c0f0a9ff9eca86908747901272d5e16fa3c80e9ee5bf670a038f7d1ec340c66dfedf602c0e02c0e02c0e02c0e02c0",
+        "e02c0e0201fffe007ffe8001fc3c1ab0b52001380003ef7fe006c4dfffffffffff8800000000000000006ae5cbaea87affffdb3675cd97df53ffff00",
+        "00000000000000bf3a4c89705e3d78e9c3370f5ab136c98b058c1c335ab172e5aa96b4b77644c7f1da445100dbd16ec03900e00371ed8cb542d13b45",
+        "6cd7ae72008e611f844a3d8e0bd5e496d9ee302f9619f0e278b198786e4376b178f0bb342621fc29176f0a37a0059b85a578f00010c12af8a980a6c4",
+        "af2911e155908a1450582cb612cac185400244a25f427b11d496940105ea4749dbc9e23cb2211997dc64727b3b0ef925b5dce7f1b13ad75c569630b5",
+        "a0e7584eb4ddc3ac02faf8029ab9a7eaf49f57f53d4f4fd5faa553f8ff7955554ffffff0aaaaa08bd5e2041ae57c23ee623f1118cc41e9166c0c3258",
+        "69d8c8990abdac22a81a0683824467206148a35fd064759082600001ee09a2202280e5279e0c5ee86b25ea0a140b22448425280d9f4019c59651632f",
+        "bc5fba8c26378eee1be4786891781d63251a58bb56700dbfaed2b262c139d9a76a89afbe288a4ab5f0be4a005f5f0074d29a77a9fabda9ea7f53f57e",
+        "a9aa8aa7f1ffffe5e1555555555fffe07ffe8001fc3c1ab0b52001380003ef7fe006c4dfffffffffff8800000000000000006ae5cbaea879ffffb66c",
+        "eb9b2fbea7fffe000000000000000182749912e0bc78f1d3868e1eb5626d93160ad83866b55ae5cb552d696eec898fe3b488a201b7a2dd807401c006",
+        "e41b196a85a2768ad9af5cd569aedf957edbc8112b05f5ca3bb1a5986cb66619f49ac5bf802b300e4ca0d068810bab70b11e0a8814dab11fbb2a0001",
+        "576bc32070027b02e522212ee43bd78519117f21fbd2a0403508241fe11c8a66416d5427b11d486b397172cddb4952896a1c7bbb4e622f7cf3b456fb",
+        "81ad704397449ce185c27b5f18584401a6803ebd2be9d3eabd4a7aafea4fd5faaffd56aa79555547555541f555554ca0136ac392682ebd92d9acd795",
+        "9787b8389e9b031673038182c32ac50a2730ec4c0711663ca3d0740287ef53d5c000134504c41904401c78f154d78c5bbc78a1d117f0204142968003",
+        "67ce526529cc57b09f574b84d6c1de0148381667a910c81c42f73b1daec673b5c12a5d139df15d9d11d7594d03bbaf9c82758034d003ebed5f4f57ea",
+        "7cf55fa9f7eabd539febf5547ffff9507ffffd5557fff8007ffe8001fc3c1ab0b52001380003ef7fe006c49fffffffffff8200000000000000001ab9",
+        "72ebaa1ebffff6cd9d7032fbebffffc000000000000000304e93225c174f5e3a70d1c3d6ac4db262c162f70c962c5cb96aa5aceddd913df476911440",
+        "36f45bb00e403800dc83632d50b44ed15b35eb8da44a53258397a8a7f98283d22fbf6013f864b0cb6614d721ccc02e53ae4209821f0647e9f59dce43",
+        "f55024a9476b3fffee77ced7a75aaa10dddd83bb5b4ee0eeeea7fd7d7d76baaa05557bdf09ec47525a505817a91d276f27a8234d2551ba6ad0879535",
+        "b04678f2d9fdcec38754dd75d02a20a5ad6da8ef95a775af00fafa009abda7caf54f57eafd4f4fd57aa753fcff5955554ffffff0aaaaaf26ab4d76fc",
+        "abf6d17de82f9bd17b14339f619f0e279abc8dc7201294ddddd04348164cf3e9f177b714ffd03cdab9df7fffdae6b9df35fffa9a4bbb85dc5943bbbe",
+        "ee553f5f5ed76b7ffd50def7651632fbc5fbfcc26378eee1be84db859a99cdf16d51df8d4a4a8facf06bb59b92056e76bc209717df09d9865af935f0",
+        "07d7d00534e69bd4fd4d29ea7f53f55ea9aa8ea7f9ffffe5615555555557fff8",
+]
+
+priv const TRUEHD_SIZES: [u64; 24] = [184, 98, 94, 96, 94, 96, 94, 96, 96, 90, 98, 92, 94, 96, 96, 96, 190, 100, 92, 96, 100, 94, 92, 96]
+
+priv const TRUEHD: [str; 42] = [
+        "e05cffd8f8726fba0050a001b752000000008c7f101400000000000000003428204bf1ea00000110000000e9b58000000002a0822202a92ef019ad10",
+        "a645a02808910c817aa6c9e5bd3539bc6b2d12c664cac182a13db02e52201aebc39cbd0c3f09c294fc4520003365af0f6ff0ef100019c12f514339b3",
+        "39a3149bf06fc6b288759855bcd060cdcd37bc7fd1028c4a47fce7cca7c641d99a73629cd1e8daa31a9ec6a01a9022ce87c24e8921ca674a4c0a5d2a",
+        "c000125170310000602e91408cf19fdadfcdbfabcb7b1b3d8d97ccd0ec62b6309bd81ea4ff5024fc1cff61ff1f8c0d063673195d3279d9fa4cfe3696",
+        "036301b089400f44cfec2f3d1da8bb5b70b3db6fb55467e6c9919352fe0dcbfb98558655387a700098d0002f0028602c51cd97955f2a9e2d2425310b",
+        "60f98e79c63cd59ced0e1647018a6a3fcce0aa408e56443a2319530f798f04f9faa86e55682c625ee7bd3d8057663d731fda4efdf2fbe5f94af87ffc",
+        "5e7bb26061302a5873ec9a264c00160600300050602d0bd661fcd2946940b5661b688400f6c0fc59ff1a0edb5cfc79eeede4d5bda87ae4c5c3b18756",
+        "e7659ebb3f54d77d06be833929ab8ecdc769213547f2d0fff87966cec0611daa4e1ac6daf36afd3406d2045c98ddd1ae24c0f7ef502f0078602c8111",
+        "a33f94ff19e1fe958d8bfb1716f2f06561bcc69874f369d1d9adcac3955f5adf60fbecf9f4fac33730e358d0acc83662cacf9a6ac83565db082b007d",
+        "c9f947e427f92e7336f02af0386a3be739e759714cdf82bf653ff03000a0602d8119e33ccd94336b30f5b42810b34fd9b2f1e46252c4a93fdb1f1539",
+        "f3b4edb073e439ec9b780d5c66a024d0229b70e5e49f5274266252c5a4afaafd5beeb7e57b4f1f0e3e3cc3cf6586cc1df79d76faee78d1fab0bf4000",
+        "62dbe02f00c8602c314c0f76330ec6e564f133fbd9e4134b0db19ed8451807a70bf01abe6cfb294ed65c3f76b0bb7b73f264e0c83f2fdf5cccb9735b",
+        "4a9eb53d89ab1e57c4ae78bf70b721701f360f238cf36073c138591c31cd58667800f00fa03000f0602d039d023bb912ea341ccc3995b3e9ead3d515",
+        "560e3bc7e5e3b3040e63d731dda5dfdf37be1b9417838fc1d3ed0b2600fe604130ec1926eb24fa661f0d23c9a4f035695b69f001ed83f979f363b57f",
+        "3185ce376cd6a8ed5000877ed0300118602d8119a33dac97b0e0c289d719d659165b74d8d4181418d2832c7d51d870ba1fd9e7f6f1e5c67642a1d950",
+        "382846d564daa29a006c408ba630608d5e4b7e7b627bae939ac3cac00a76ea60dd86a636769676965ec099ca5f288cd5b02d0140602a60eb3bde8f76",
+        "becf61a2330ffb1b3b334b32433e53564b5415db0834807de9f2679f3e61f33cf04c5c35eab39f1678188fd7e25f058b25aac5fac53a0779a729a748",
+        "e96a2528930ff5cf8793e1ccec7239c0122780310168602e8119e338a739a1786d624d5806a0a1408a6ec33fe4bbb272e65b52cea56b56d6dd8db183",
+        "7a2b1d06396cd4db29f658ef53dd783ae478cffb83fb118186c619ec69164d4b3e899f7ed2b36c5a361047007a71ff333e5b7edc9da01f97402e0190",
+        "602b7af0fbda47edd0cfc9938f230d7d8bb8c1dc5f159c3a607253bc9b9d2aa65313149a85b30b8cf9aa79f63cfb9cfd8e0b64e0cb9a98e3385b2047",
+        "a089731a6e60eb99533ed2acf55b3b1677ac6f29cc1959ad73408d7f802f01b8602c62e9a3df47be5f909ef074783d7d9c6c03cd807630ced64bb4c9",
+        "95661e6d23eda472b54df6da5f807b181f0d8f915d9096e7d3cec76e9ea7e755f64b3c36f868ae58d9b4b23369c6509da1452b0a3e1c7c184ad0ff00",
+        "5a0fa03001e0602d7e1ffc8f2c21db88edd070f7369146dd53404120453e6362c6b193cd3d68cf63a93076193b1f56fc3079e123b1e7e9e5d3a5b3a7",
+        "97af2f5eab8fdb39ed8afaceb0c0b6619fac6a466091665633ed9ab54d5b86c223803ec02b8ff0300208602d8111a33b47e22e797679dce7cbc33f86",
+        "96ad3ce1633cd62b4bf497f0acdc56b1ac9ae874cdd59bb31ef226144c53f8563e461f274ed3473b239da1b6a4d494cd401ed0229b61cb492dc98e99",
+        "214817e917aa97ed942dc000070340300230602d8119e339e1790b8c7e38d51e6fdd949b2cb7caf591eb25e054fd3c3f41b00ed634531a4d9322cf50",
+        "8cfba6952b62f9b088400f4c0feddf243769bed69c2bb6e16dc7cfa99162e462effb5c606e7bd6fda6c0532426eb4a80fbab205f0258f8726fba0050",
+        "a001b752000000008c7f101400000000000000003428204ef1ea02800110000000f8b58ea000000378822202a92ef01940d8a67c40a818fa1906029b",
+        "11d0f3d63ef1943447b812ea410a84c5c0b8488071af0fb971ca7993058ff6d0675f1340a4e400067cb5e1ee161d9200033b4a706c0e0ee1a80c6338",
+        "1aa811dbf86d245bf966e4be59cdc545695352bdcddd3bb9b838b352e61afa6e37dfefa0e53de20bc627b7f18328c189624f3268d955ccc389a59d4c",
+        "f0320280602f91408cf19c5234a1dab26db4ca00f678fd2e3edc7751bd323a14fba775d06bbaca736213b8a4ee525982b278d3366854d040c295411c",
+        "c78f8107b8fce89f8b53c8d93b629dba8e1a06dc836d499c25d0222bc8bfb16c6459ce8f9d0087f5c02e02a8602b38b46b6b8e6af8b6b63065e0c1c7",
+        "4ba7974ab0d9a5cb0396ef5d8f7edeef3f0f0626d3138d8f8cccce6659b3fe1aaae5aba6d8455007ef9fbb9e9a3f5e7d0ebe203cb8b1fada2d18ba28",
+        "f14f5f4bcbfad6712b4041eea03002d0602d8111a33f556f2a0c99b67343747e289e11350fd807ba53dfd9d9104e7a873b736ea9ab9cd40302044a68",
+        "41d2452c8b2965ca3c544d952c2d243b52b74f78e2f1c8e6b1d866d80b1bce1d60fa9bfc17ff10ff1f182a031a005cb6003202f8602f8119e339c6c7",
+        "4269927c33cbc67d6b4a19b0443617b807ba2fe72faa5ef35dd98e2e46eb1dd5fa33b2ebe5ebbf5370775cdbade14f2a9e54dc094c44a5ab13960eac",
+        "1610f8c71e5a83c6d9cc983831c70698d4c619c269023ec43800457eb02f0320602c3ab1570cbec973b39cba8cad46babf1dd24eeff60673301619b7",
+        "f4f86fe4dea7f91cbe1a8f185ef1983d4c19d620cd64d4b2aed9948d299691f4d5b16da1b401eeafe9d5f703be5f4653a193b8666bb0d775967b1400",
+        "1986302e0348602b4fe285b9976542d9a1a73342c685ccac78e7f4718706a4fd707e923cc59d8fa3b611c1441b648db0467065204443b62fac52ba40",
+        "ac9d1139f5a257d793ae7e5acec0a63057e38fd363a71b66e7296e430fad67b81a7a10300370602d67fbb1fd4cc4856267b1d51332ed994ecfb76ae2",
+        "b57adb088000fc3abed1faf2f5edd1a1e27bf161f5ad5d1f5a3af13157d89bed559f2ac54d665e834735899ac9c702b2235711298fdd47bca3dce9d9",
+        "fc39b2673cf36c00f43d",
+]
+
+test "DTS sounds as libavcodec makes it" {
+    let all = cut_up(unhex(DTS), DTS_SIZES)
+    let d = korotkoff_lgpl.dts.decoder(all[0])?
+    assert d.info.kind == "DTS" && d.info.format.rate == 48000 && d.info.format.channels == 2
+    let out: Vec<f32> = []
+    for p in all { assert d.feed(p, mut out) == 512 }
+    assert d.bad == 0 && out.len() == 4 * 512 * 2
+    for (i, left, right) in [(700u64, -0.067467f32, 0.098429f32), (1000, -0.073567, 0.054544), (1234, -0.012343, -0.049185), (1999, -0.067021, 0.106202)] {
+        assert (out[i * 2] - left).abs() < 0.000002 && (out[i * 2 + 1] - right).abs() < 0.000002
+    }
+    // A packet without its first bytes is silent, and takes as long as any other.
+    let d = korotkoff_lgpl.dts.decoder(all[0])?
+    out.clear()
+    for p in cut_up(hurt(unhex(DTS), DTS_SIZES[0] + DTS_SIZES[1]), DTS_SIZES) { assert d.feed(p, mut out) == 512 }
+    assert d.bad == 1 && out[1234 * 2] == 0.0
+}
+
+test "TrueHD gives back just what went in" {
+    let all = cut_up(unhex(TRUEHD), TRUEHD_SIZES)
+    let d = korotkoff_lgpl.truehd.decoder(all[0])?
+    assert d.info.kind == "TrueHD" && d.info.format.rate == 48000 && d.info.format.channels == 2
+    let out: Vec<f32> = []
+    for p in all { assert d.feed(p, mut out) == 40 }
+    assert d.bad == 0 && out.len() == 24 * 40 * 2
+    for i in 0..960u64 { assert out[i * 2] * 32768.0 == wave(i, false).to_f32() && out[i * 2 + 1] * 32768.0 == wave(i, true).to_f32() }
+    // After damage it's silent until the sound starts anew, and then it's exact again.
+    let at: u64 = 60
+    for n in TRUEHD_SIZES[..2] { at += n }
+    let d = korotkoff_lgpl.truehd.decoder(all[0])?
+    out.clear()
+    for p in cut_up(hurt(unhex(TRUEHD), at), TRUEHD_SIZES) { assert d.feed(p, mut out) == 40 }
+    assert d.bad == 1 && out[85 * 2] == 0.0
+    for i in 640u64..960 { assert out[i * 2] * 32768.0 == wave(i, false).to_f32() }
+}
+
+test "neither takes the other's packets, nor nonsense" {
+    let (dts, hd) = (cut_up(unhex(DTS), DTS_SIZES), cut_up(unhex(TRUEHD), TRUEHD_SIZES))
+    assert korotkoff_lgpl.dts.is_dts(dts[0]) && !korotkoff_lgpl.dts.is_dts(hd[0]) && !korotkoff_lgpl.dts.is_dts(b"nonsense")
+    assert korotkoff_lgpl.truehd.is_truehd(hd[0]) && !korotkoff_lgpl.truehd.is_truehd(dts[0]) && !korotkoff_lgpl.truehd.is_truehd(b"nonsense")
+}
