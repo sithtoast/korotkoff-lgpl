@@ -10,7 +10,7 @@ DTS and TrueHD in [Blood](https://blood-lang.org) alone, for use with [Korotkoff
 They need Blood 0.0.22. To add them to a package of yours:
 
 ```sh
-blood pkg add github:sithtoast/korotkoff-lgpl@v0.1.1 --name korotkoff_lgpl
+blood pkg add github:sithtoast/korotkoff-lgpl@v0.1.2 --name korotkoff_lgpl
 ```
 
 ```blood

@@ -1,7 +1,7 @@
 /// `korotkoff_lgpl`: decodes DTS and TrueHD, in Blood alone. Apart from `korotkoff`, as parts of it come from FFmpeg.
 Package {
     name: "korotkoff_lgpl"
-    version: "0.1.1"
+    version: "0.1.2"
     caps: []
-    deps: [Dep { name: "korotkoff", source: .Git { url: "https://github.com/sithtoast/korotkoff.git", tag: "v0.3.0" } }]
+    deps: [Dep { name: "korotkoff", source: .Git { url: "https://github.com/sithtoast/korotkoff.git", tag: "v0.4.0" } }]
 }
